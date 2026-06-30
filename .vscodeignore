@@ -10,3 +10,6 @@ media/icon.svg
 **/*.vsix
 ARCHITECTURE.md
 package-lock.json
+**/.claude/**
+**/.cursor/**
+**/.github/copilot-instructions.md
