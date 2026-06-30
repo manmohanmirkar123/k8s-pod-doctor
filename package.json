@@ -3,7 +3,7 @@
   "displayName": "Kubernetes Pod Doctor",
   "description": "Explains why your pods are broken — CrashLoopBackOff, ImagePullBackOff, OOMKilled, Pending and more — with plain-English causes and fixes. Fully rule-based: no cloud, no API key, no cost.",
   "version": "0.0.1",
-  "publisher": "manmohanmirkar",
+  "publisher": "manmohanmirkar123",
   "license": "MIT",
   "icon": "media/icon.png",
   "engines": {
