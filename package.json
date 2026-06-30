@@ -1,0 +1,131 @@
+{
+  "name": "k8s-pod-doctor",
+  "displayName": "Kubernetes Pod Doctor",
+  "description": "Explains why your pods are broken — CrashLoopBackOff, ImagePullBackOff, OOMKilled, Pending and more — with plain-English causes and fixes. Fully rule-based: no cloud, no API key, no cost.",
+  "version": "0.0.1",
+  "publisher": "manmohanmirkar",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "kubernetes",
+    "k8s",
+    "pods",
+    "crashloopbackoff",
+    "troubleshooting",
+    "devops"
+  ],
+  "galleryBanner": {
+    "color": "#0a7ea4",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manmohanmirkar123/k8s-pod-doctor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/manmohanmirkar123/k8s-pod-doctor/issues"
+  },
+  "homepage": "https://github.com/manmohanmirkar123/k8s-pod-doctor#readme",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "podDoctor",
+          "title": "Pod Doctor",
+          "icon": "media/stethoscope.svg"
+        }
+      ]
+    },
+    "views": {
+      "podDoctor": [
+        {
+          "id": "podDoctor.unhealthyPods",
+          "name": "Unhealthy Pods"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "podDoctor.refresh",
+        "title": "Pod Doctor: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "podDoctor.diagnose",
+        "title": "Pod Doctor: Diagnose Pod"
+      },
+      {
+        "command": "podDoctor.show",
+        "title": "Pod Doctor: Show Unhealthy Pods"
+      },
+      {
+        "command": "podDoctor.report",
+        "title": "Pod Doctor: Open Failure Report",
+        "icon": "$(output)"
+      },
+      {
+        "command": "podDoctor.selectContext",
+        "title": "Pod Doctor: Select Context",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "podDoctor.selectNamespace",
+        "title": "Pod Doctor: Select Namespace",
+        "icon": "$(filter)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "podDoctor.selectContext",
+          "when": "view == podDoctor.unhealthyPods",
+          "group": "navigation@1"
+        },
+        {
+          "command": "podDoctor.selectNamespace",
+          "when": "view == podDoctor.unhealthyPods",
+          "group": "navigation@2"
+        },
+        {
+          "command": "podDoctor.report",
+          "when": "view == podDoctor.unhealthyPods",
+          "group": "navigation@3"
+        },
+        {
+          "command": "podDoctor.refresh",
+          "when": "view == podDoctor.unhealthyPods",
+          "group": "navigation@4"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "node --import tsx --test test/**/*.test.ts",
+    "cluster:up": "kind create cluster --name pod-doctor && kubectl apply -f test/cluster/broken-pods.yaml -f test/cluster/broken-pods-extra.yaml",
+    "cluster:diagnose": "tsx test/cluster/diagnose-cli.ts pod-doctor-demo",
+    "cluster:down": "kind delete cluster --name pod-doctor",
+    "vscode:prepublish": "npm run compile"
+  },
+  "dependencies": {
+    "@kubernetes/client-node": "^0.22.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

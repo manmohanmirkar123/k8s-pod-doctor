@@ -1,0 +1,146 @@
+# More deliberately-broken pods, exercising the rules added beyond the original
+# five. Apply with: kubectl apply -f test/cluster/broken-pods-extra.yaml
+#
+# Not included here because they can't be forced deterministically in a local
+# kind cluster: cni-sandbox (FailedCreatePodSandBox), node-problem (NodeLost),
+# the image-pull rate-limit branch (toomanyrequests), and Evicted (node
+# pressure). The rules for those are covered by unit fixtures in
+# test/rules.test.ts.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pod-doctor-demo
+---
+# 6. Init container failure → Init:CrashLoopBackOff (init-labeled diagnosis)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-fail
+  namespace: pod-doctor-demo
+spec:
+  initContainers:
+    - name: migrate
+      image: busybox:1.36
+      command: ["sh", "-c", "echo 'migration failed: relation \"users\" does not exist'; exit 1"]
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+---
+# 7. RunContainerError — entrypoint points at a binary that isn't in the image
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-command
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["/does-not-exist"]
+---
+# 8. Readiness probe never passes — container runs, but is kept out of endpoints
+apiVersion: v1
+kind: Pod
+metadata:
+  name: never-ready
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      readinessProbe:
+        httpGet:
+          path: /healthz
+          port: 9999 # nothing listens here → probe fails forever
+        periodSeconds: 5
+---
+# 9. Liveness probe failing → CrashLoopBackOff labeled as a liveness restart
+apiVersion: v1
+kind: Pod
+metadata:
+  name: liveness-flap
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      livenessProbe:
+        httpGet:
+          path: /healthz
+          port: 9999 # always fails → kubelet keeps restarting the container
+        initialDelaySeconds: 3
+        periodSeconds: 5
+        failureThreshold: 1
+---
+# 10. securityContext violation → CreateContainerConfigError (runAsNonRoot)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root-denied
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36 # runs as root by default
+      command: ["sh", "-c", "sleep 3600"]
+      securityContext:
+        runAsNonRoot: true # ...but we forbid root, so it can't start
+---
+# 11. Volume mount failure → FailedMount (secret volume that doesn't exist)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: missing-volume
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      volumeMounts:
+        - name: config
+          mountPath: /etc/config
+  volumes:
+    - name: config
+      secret:
+        secretName: does-not-exist
+---
+# 12. DeadlineExceeded — bare Pod that runs past its activeDeadlineSeconds.
+# (A Job is avoided here: the Job controller deletes its failed pod, leaving
+# nothing for the pod scanner to see. A bare pod stays in Failed/DeadlineExceeded.)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: slow-pod
+  namespace: pod-doctor-demo
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 5
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"] # never finishes in time
+---
+# 13. Startup probe never passes → CrashLoopBackOff labeled as a startup restart.
+# The probe targets a port nothing listens on, so the kubelet keeps killing the
+# container before it's ever considered started — distinct fix from a liveness
+# flap (raise failureThreshold/periodSeconds to cover real startup time).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: startup-stuck
+  namespace: pod-doctor-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      startupProbe:
+        httpGet:
+          path: /healthz
+          port: 9999 # nothing listens here → startup never succeeds
+        periodSeconds: 3
+        failureThreshold: 1 # kill fast so it visibly crash-loops

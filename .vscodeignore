@@ -1,0 +1,12 @@
+.vscode/**
+src/**
+test/**
+**/*.map
+**/*.ts
+tsconfig.json
+node_modules/.cache/**
+.gitignore
+media/icon.svg
+**/*.vsix
+ARCHITECTURE.md
+package-lock.json
